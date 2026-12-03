@@ -1,12 +1,30 @@
 """Pure domain logic and BookingService orchestration for Rover-style boarding."""
 
-from datetime import date
+from collections.abc import Iterator
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.exceptions import SitterConstraintError
-from app.schemas import PetInput, PriceBreakdown, SitterResponse
+from app.exceptions import AvailabilityConflictError, SitterConstraintError
+from app.schemas import BookingResponse, BookingStatus, PetInput, PriceBreakdown, SitterResponse
 
 CENTS = Decimal("0.01")
+
+
+def ranges_overlap(start_a: date, end_a: date, start_b: date, end_b: date) -> bool:
+    """Return True if half-open date ranges [start_a, end_a) and [start_b, end_b) overlap.
+
+    Back-to-back ranges such as [Jun 1, Jun 4) and [Jun 4, Jun 6) do NOT overlap,
+    allowing same-day checkout and check-in.
+    """
+    return start_a < end_b and start_b < end_a
+
+
+def iter_nights(start_date: date, end_date: date) -> Iterator[date]:
+    """Yield each night date d in the half-open interval [start_date, end_date)."""
+    current = start_date
+    while current < end_date:
+        yield current
+        current += timedelta(days=1)
 
 
 def calculate_pricing(
@@ -77,3 +95,65 @@ def validate_sitter_constraints(sitter: SitterResponse, pets: list[PetInput]) ->
                     "max_pet_weight_kg": str(sitter.max_pet_weight_kg),
                 },
             )
+
+
+def find_capacity_conflict(
+    sitter: SitterResponse,
+    existing_bookings: list[BookingResponse],
+    start_date: date,
+    end_date: date,
+    requested_pets: int,
+) -> tuple[date, int] | None:
+    """Check per-night occupancy across [start_date, end_date).
+
+    Returns `(conflict_date, available_slots)` for the first overloaded night, or
+    `None` if the sitter has enough capacity on every requested night.
+    """
+    overlapping = [
+        booking
+        for booking in existing_bookings
+        if booking.status == BookingStatus.CONFIRMED
+        and ranges_overlap(booking.start_date, booking.end_date, start_date, end_date)
+    ]
+
+    for night in iter_nights(start_date, end_date):
+        occupied = sum(
+            len(booking.pets)
+            for booking in overlapping
+            if booking.start_date <= night < booking.end_date
+        )
+        available = sitter.max_concurrent_pets - occupied
+        if requested_pets > available:
+            return night, max(0, available)
+
+    return None
+
+
+def check_capacity(
+    sitter: SitterResponse,
+    existing_bookings: list[BookingResponse],
+    start_date: date,
+    end_date: date,
+    requested_pets: int,
+) -> None:
+    """Raise AvailabilityConflictError (409) if any night exceeds sitter capacity."""
+    conflict = find_capacity_conflict(
+        sitter=sitter,
+        existing_bookings=existing_bookings,
+        start_date=start_date,
+        end_date=end_date,
+        requested_pets=requested_pets,
+    )
+    if conflict is not None:
+        conflict_date, available = conflict
+        raise AvailabilityConflictError(
+            f"Sitter '{sitter.name}' exceeds capacity on {conflict_date.isoformat()} "
+            f"(requested {requested_pets}, available {available}).",
+            details={
+                "sitter_id": sitter.id,
+                "conflict_date": conflict_date.isoformat(),
+                "requested": requested_pets,
+                "available": available,
+                "max_concurrent_pets": sitter.max_concurrent_pets,
+            },
+        )
