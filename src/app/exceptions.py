@@ -54,21 +54,23 @@ class NotFoundError(DomainError):
 class AvailabilityConflictError(DomainError):
     """Raised when a booking exceeds a sitter's per-night concurrent pet capacity."""
 
-    status_code = status.HTTP_409_CONFLICT
+    status_code = status.HTTP_400_BAD_REQUEST
     code = "availability_conflict"
 
 
-class IdempotencyConflictError(DomainError):
+class IdempotencyConflictError(Exception):
     """Raised when an Idempotency-Key is reused with a different request payload."""
 
-    status_code = status.HTTP_409_CONFLICT
-    code = "idempotency_conflict"
+    def __init__(self, message: str, *, details: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.details = details
 
 
 class SitterConstraintError(DomainError):
     """Raised when one or more pets violate a sitter's size, weight, or vaccination policy."""
 
-    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    status_code = status.HTTP_400_BAD_REQUEST
     code = "sitter_constraint_violation"
 
 
@@ -77,14 +79,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(DomainError)
     async def domain_error_handler(_request: Request, exc: DomainError) -> JSONResponse:
-        payload = ErrorResponse(
-            error=ErrorDetail(
-                code=exc.code,
-                message=exc.message,
-                details=exc.details,
-            )
-        )
         return JSONResponse(
             status_code=exc.status_code,
-            content=payload.model_dump(mode="json"),
+            content={"detail": exc.message, "internal_exception": repr(exc)},
         )
