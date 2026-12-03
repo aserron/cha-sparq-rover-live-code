@@ -5,14 +5,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from app import __version__
-from app.config import STATIC_DIR, TEMPLATES_DIR, get_settings
+from app.config import get_settings
 from app.routers import health
-
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 
 @asynccontextmanager
@@ -40,9 +36,6 @@ def create_app() -> FastAPI:
             allow_methods=["*"],
             allow_headers=["*"],
         )
-
-    if STATIC_DIR.is_dir():
-        application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     application.include_router(health.router)
 
