@@ -19,9 +19,10 @@ import threading
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Protocol
 
-from app.schemas import BookingResponse, SitterResponse
+from app.schemas import BookingResponse, PetSize, SitterResponse
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,46 @@ class InMemoryBookingStore:
         self._idempotency: dict[str, IdempotencyRecord] = {}
         self._registry_lock = threading.Lock()
         self._sitter_locks: dict[str, threading.Lock] = {}
+
+    @classmethod
+    def with_seed_data(cls) -> "InMemoryBookingStore":
+        """Return an isolated store pre-populated with 3 realistic sitter profiles."""
+        store = cls()
+        seed_sitters = [
+            SitterResponse(
+                id="sitter-1",
+                name="Maya Lin",
+                nightly_rate=Decimal("55.00"),
+                extra_pet_rate=Decimal("25.00"),
+                max_concurrent_pets=2,
+                allowed_pet_sizes=[PetSize.SMALL, PetSize.MEDIUM],
+                max_pet_weight_kg=Decimal("20.00"),
+                requires_vaccinated=True,
+            ),
+            SitterResponse(
+                id="sitter-2",
+                name="Carlos Mendez",
+                nightly_rate=Decimal("70.00"),
+                extra_pet_rate=Decimal("30.00"),
+                max_concurrent_pets=4,
+                allowed_pet_sizes=[PetSize.SMALL, PetSize.MEDIUM, PetSize.LARGE, PetSize.GIANT],
+                max_pet_weight_kg=None,
+                requires_vaccinated=True,
+            ),
+            SitterResponse(
+                id="sitter-3",
+                name="Hannah Patel",
+                nightly_rate=Decimal("45.00"),
+                extra_pet_rate=Decimal("20.00"),
+                max_concurrent_pets=1,
+                allowed_pet_sizes=[PetSize.SMALL, PetSize.MEDIUM, PetSize.LARGE],
+                max_pet_weight_kg=Decimal("40.00"),
+                requires_vaccinated=False,
+            ),
+        ]
+        for sitter in seed_sitters:
+            store.create_sitter(sitter)
+        return store
 
     @contextmanager
     def sitter_lock(self, sitter_id: str) -> Iterator[None]:
