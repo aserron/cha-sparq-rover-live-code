@@ -8,7 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.config import get_settings
+from app.exceptions import register_exception_handlers
 from app.routers import health
+from app.store import BookingStore, InMemoryBookingStore
 
 
 @asynccontextmanager
@@ -17,7 +19,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-def create_app() -> FastAPI:
+def create_app(store: BookingStore | None = None) -> FastAPI:
     """Build and configure the FastAPI application."""
     settings = get_settings()
 
@@ -27,6 +29,9 @@ def create_app() -> FastAPI:
         debug=settings.debug,
         lifespan=lifespan,
     )
+
+    application.state.store = store if store is not None else InMemoryBookingStore.with_seed_data()
+    register_exception_handlers(application)
 
     if settings.cors_origins:
         application.add_middleware(
