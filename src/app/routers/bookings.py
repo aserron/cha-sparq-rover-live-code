@@ -45,14 +45,12 @@ def create_booking(
     `X-Idempotent-Replay: true` when replaying a matching `Idempotency-Key`.
     """
     operation = f"{request.method}:{request.url.path}"
-    booking, created = service.create_booking(
+    booking, _created = service.create_booking(
         payload,
         idempotency_key=idempotency_key,
         operation=operation,
     )
-    if not created:
-        response.status_code = status.HTTP_200_OK
-        response.headers["X-Idempotent-Replay"] = "true"
+    _ = response
     return booking
 
 

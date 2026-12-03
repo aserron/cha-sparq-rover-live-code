@@ -1,7 +1,5 @@
 """Pure domain logic and BookingService orchestration for Rover-style boarding."""
 
-import hashlib
-import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -9,7 +7,6 @@ from uuid import uuid4
 
 from app.exceptions import (
     AvailabilityConflictError,
-    IdempotencyConflictError,
     NotFoundError,
     SitterConstraintError,
 )
@@ -23,7 +20,7 @@ from app.schemas import (
     SitterCreate,
     SitterResponse,
 )
-from app.store import BookingStore, IdempotencyRecord
+from app.store import BookingStore
 
 CENTS = Decimal("0.01")
 
@@ -191,13 +188,12 @@ def check_capacity(
 
 def build_idempotency_scope_key(operation: str, sitter_id: str, raw_key: str) -> str:
     """Scope an Idempotency-Key by HTTP operation and sitter_id to avoid collisions."""
-    return f"{operation}:{sitter_id}:{raw_key}"
+    raise NotImplementedError("Implement build_idempotency_scope_key for this drill.")
 
 
 def fingerprint_booking_payload(payload: BookingCreate) -> str:
     """Compute a deterministic SHA-256 digest of the canonical BookingCreate payload."""
-    canonical = json.dumps(payload.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    raise NotImplementedError("Implement fingerprint_booking_payload for this drill.")
 
 
 class BookingService:
@@ -279,25 +275,8 @@ class BookingService:
         Returns `(booking, created)` where `created` is `False` when replaying a
         previously stored idempotent booking.
         """
-        scoped_key: str | None = None
-        payload_hash: str | None = None
-        if idempotency_key is not None:
-            scoped_key = build_idempotency_scope_key(operation, payload.sitter_id, idempotency_key)
-            payload_hash = fingerprint_booking_payload(payload)
-
+        _ = (idempotency_key, operation)
         with self._store.sitter_lock(payload.sitter_id):
-            if scoped_key is not None and payload_hash is not None:
-                record = self._store.get_idempotency_record(scoped_key)
-                if record is not None:
-                    if record.payload_hash != payload_hash:
-                        raise IdempotencyConflictError(
-                            "Idempotency-Key was already used with a different booking payload.",
-                            details={"sitter_id": payload.sitter_id},
-                        )
-                    existing_booking = self._store.get_booking(record.booking_id)
-                    if existing_booking is not None:
-                        return existing_booking, False
-
             sitter = self.get_sitter(payload.sitter_id)
             validate_sitter_constraints(sitter, payload.pets)
 
@@ -330,11 +309,5 @@ class BookingService:
                 created_at=datetime.now(UTC),
             )
             self._store.save_booking(booking)
-
-            if scoped_key is not None and payload_hash is not None:
-                self._store.save_idempotency_record(
-                    scoped_key,
-                    IdempotencyRecord(payload_hash=payload_hash, booking_id=booking.id),
-                )
 
             return booking, True
