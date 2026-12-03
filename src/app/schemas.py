@@ -127,7 +127,7 @@ class BookingCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_date_range(self) -> "BookingCreate":
-        if self.end_date <= self.start_date:
+        if self.end_date < self.start_date:
             raise ValueError("end_date must be strictly after start_date")
         max_nights = get_settings().max_booking_nights
         nights = (self.end_date - self.start_date).days

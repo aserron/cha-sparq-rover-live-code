@@ -34,13 +34,13 @@ def ranges_overlap(start_a: date, end_a: date, start_b: date, end_b: date) -> bo
     Back-to-back ranges such as [Jun 1, Jun 4) and [Jun 4, Jun 6) do NOT overlap,
     allowing same-day checkout and check-in.
     """
-    return start_a < end_b and start_b < end_a
+    return start_a <= end_b and start_b <= end_a
 
 
 def iter_nights(start_date: date, end_date: date) -> Iterator[date]:
     """Yield each night date d in the half-open interval [start_date, end_date)."""
     current = start_date
-    while current < end_date:
+    while current <= end_date:
         yield current
         current += timedelta(days=1)
 
@@ -62,7 +62,7 @@ def calculate_pricing(
       - platform_fee = round_half_up(subtotal * fee_rate)                        # applied once
       - total = round_half_up(subtotal + platform_fee)
     """
-    nights = (end_date - start_date).days
+    nights = (end_date - start_date).days + 1
     extra_pets = max(0, pet_count - 1)
 
     base_subtotal = (sitter.nightly_rate * nights).quantize(CENTS, rounding=ROUND_HALF_UP)
@@ -150,7 +150,7 @@ def find_capacity_conflict(
         occupied = sum(
             len(booking.pets)
             for booking in overlapping
-            if booking.start_date <= night < booking.end_date
+            if booking.start_date <= night <= booking.end_date
         )
         available = sitter.max_concurrent_pets - occupied
         if requested_pets > available:
