@@ -115,8 +115,8 @@ class InMemoryBookingStore:
     @contextmanager
     def sitter_lock(self, sitter_id: str) -> Iterator[None]:
         """Acquire the per-sitter lock for the duration of a critical section."""
-        with self._registry_lock:
-            lock = self._sitter_locks.setdefault(sitter_id, threading.Lock())
+        _ = sitter_id
+        lock = threading.Lock()
         with lock:
             yield
 

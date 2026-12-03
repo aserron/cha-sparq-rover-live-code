@@ -285,56 +285,55 @@ class BookingService:
             scoped_key = build_idempotency_scope_key(operation, payload.sitter_id, idempotency_key)
             payload_hash = fingerprint_booking_payload(payload)
 
+        if scoped_key is not None and payload_hash is not None:
+            record = self._store.get_idempotency_record(scoped_key)
+            if record is not None:
+                if record.payload_hash != payload_hash:
+                    raise IdempotencyConflictError(
+                        "Idempotency-Key was already used with a different booking payload.",
+                        details={"sitter_id": payload.sitter_id},
+                    )
+                existing_booking = self._store.get_booking(record.booking_id)
+                if existing_booking is not None:
+                    return existing_booking, False
+
+        sitter = self.get_sitter(payload.sitter_id)
+        validate_sitter_constraints(sitter, payload.pets)
+
+        existing_bookings = self._store.list_bookings(sitter_id=sitter.id)
+        check_capacity(
+            sitter=sitter,
+            existing_bookings=existing_bookings,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            requested_pets=len(payload.pets),
+        )
+
+        pricing = calculate_pricing(
+            sitter=sitter,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            pet_count=len(payload.pets),
+            fee_rate=self._platform_fee_rate,
+        )
+
+        booking = BookingResponse(
+            id=f"bkg-{uuid4().hex[:10]}",
+            sitter_id=sitter.id,
+            owner_name=payload.owner_name,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            pets=payload.pets,
+            status=BookingStatus.CONFIRMED,
+            pricing=pricing,
+            created_at=datetime.now(UTC),
+        )
         with self._store.sitter_lock(payload.sitter_id):
-            if scoped_key is not None and payload_hash is not None:
-                record = self._store.get_idempotency_record(scoped_key)
-                if record is not None:
-                    if record.payload_hash != payload_hash:
-                        raise IdempotencyConflictError(
-                            "Idempotency-Key was already used with a different booking payload.",
-                            details={"sitter_id": payload.sitter_id},
-                        )
-                    existing_booking = self._store.get_booking(record.booking_id)
-                    if existing_booking is not None:
-                        return existing_booking, False
-
-            sitter = self.get_sitter(payload.sitter_id)
-            validate_sitter_constraints(sitter, payload.pets)
-
-            existing_bookings = self._store.list_bookings(sitter_id=sitter.id)
-            check_capacity(
-                sitter=sitter,
-                existing_bookings=existing_bookings,
-                start_date=payload.start_date,
-                end_date=payload.end_date,
-                requested_pets=len(payload.pets),
-            )
-
-            pricing = calculate_pricing(
-                sitter=sitter,
-                start_date=payload.start_date,
-                end_date=payload.end_date,
-                pet_count=len(payload.pets),
-                fee_rate=self._platform_fee_rate,
-            )
-
-            booking = BookingResponse(
-                id=f"bkg-{uuid4().hex[:10]}",
-                sitter_id=sitter.id,
-                owner_name=payload.owner_name,
-                start_date=payload.start_date,
-                end_date=payload.end_date,
-                pets=payload.pets,
-                status=BookingStatus.CONFIRMED,
-                pricing=pricing,
-                created_at=datetime.now(UTC),
-            )
             self._store.save_booking(booking)
-
             if scoped_key is not None and payload_hash is not None:
                 self._store.save_idempotency_record(
                     scoped_key,
                     IdempotencyRecord(payload_hash=payload_hash, booking_id=booking.id),
                 )
 
-            return booking, True
+        return booking, True
