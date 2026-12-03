@@ -19,6 +19,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
+_SHARED_DEFAULT_STORE = InMemoryBookingStore.with_seed_data()
+
+
 def create_app(store: BookingStore | None = None) -> FastAPI:
     """Build and configure the FastAPI application."""
     settings = get_settings()
@@ -30,7 +33,7 @@ def create_app(store: BookingStore | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    application.state.store = store if store is not None else InMemoryBookingStore.with_seed_data()
+    application.state.store = store if store is not None else _SHARED_DEFAULT_STORE
     register_exception_handlers(application)
 
     if settings.cors_origins:

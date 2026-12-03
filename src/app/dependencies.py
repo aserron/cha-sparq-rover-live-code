@@ -15,11 +15,10 @@ def get_store(request: Request) -> BookingStore:
     return store
 
 
-def get_booking_service(
-    store: Annotated[BookingStore, Depends(get_store)],
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> BookingService:
+def get_booking_service(request: Request) -> BookingService:
     """Build a BookingService wired with the active store and fee configuration."""
+    store = get_store(request)
+    settings: Settings = get_settings()
     return BookingService(store=store, platform_fee_rate=settings.platform_fee_rate)
 
 
