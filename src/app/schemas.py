@@ -148,3 +148,27 @@ class BookingResponse(BaseModel):
     status: BookingStatus
     pricing: PriceBreakdown
     created_at: datetime
+
+
+class NightlyOccupancy(BaseModel):
+    """Deterministic per-night capacity breakdown for a single night date."""
+
+    night: date
+    occupied_pets: int
+    remaining_capacity: int
+    booking_ids: list[str]
+    exceeds_capacity: bool
+
+
+class CapacityAuditReport(BaseModel):
+    """Full-window capacity audit across [start_date, end_date)."""
+
+    sitter_id: str
+    start_date: date
+    end_date: date
+    requested_pets: int
+    max_concurrent_pets: int
+    can_accommodate: bool
+    conflict_dates: list[date]
+    min_remaining_capacity: int
+    nights: list[NightlyOccupancy]

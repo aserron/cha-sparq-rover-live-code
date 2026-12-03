@@ -17,6 +17,8 @@ from app.schemas import (
     BookingCreate,
     BookingResponse,
     BookingStatus,
+    CapacityAuditReport,
+    NightlyOccupancy,
     PetInput,
     PetSize,
     PriceBreakdown,
@@ -157,6 +159,60 @@ def find_capacity_conflict(
             return night, max(0, available)
 
     return None
+
+
+def audit_sitter_capacity(
+    sitter: SitterResponse,
+    existing_bookings: list[BookingResponse],
+    start_date: date,
+    end_date: date,
+    requested_pets: int = 1,
+) -> CapacityAuditReport:
+    """Audit per-night occupancy and conflict dates across [start_date, end_date).
+
+    Starter implementation contains defects: mutates input list, ignores status/sitter
+    filtering, leaves booking_ids unsorted, breaks early on first conflict, and allows
+    negative remaining_capacity without input validation.
+    """
+    existing_bookings.sort(key=lambda b: b.start_date)
+
+    nights: list[NightlyOccupancy] = []
+    conflict_dates: list[date] = []
+
+    for night in iter_nights(start_date, end_date):
+        matching = [
+            booking
+            for booking in existing_bookings
+            if booking.start_date <= night < booking.end_date
+        ]
+        occupied = sum(len(booking.pets) for booking in matching)
+        remaining = sitter.max_concurrent_pets - occupied
+        exceeds = occupied + requested_pets > sitter.max_concurrent_pets
+        nights.append(
+            NightlyOccupancy(
+                night=night,
+                occupied_pets=occupied,
+                remaining_capacity=remaining,
+                booking_ids=[booking.id for booking in matching],
+                exceeds_capacity=exceeds,
+            )
+        )
+        if exceeds:
+            conflict_dates.append(night)
+            break
+
+    min_remaining = min((n.remaining_capacity for n in nights), default=sitter.max_concurrent_pets)
+    return CapacityAuditReport(
+        sitter_id=sitter.id,
+        start_date=start_date,
+        end_date=end_date,
+        requested_pets=requested_pets,
+        max_concurrent_pets=sitter.max_concurrent_pets,
+        can_accommodate=len(conflict_dates) == 0,
+        conflict_dates=conflict_dates,
+        min_remaining_capacity=min_remaining,
+        nights=nights,
+    )
 
 
 def check_capacity(
