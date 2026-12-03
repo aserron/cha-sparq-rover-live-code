@@ -5,14 +5,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from app import __version__
-from app.config import STATIC_DIR, TEMPLATES_DIR, get_settings
-from app.routers import health
-
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+from app.config import get_settings
+from app.exceptions import register_exception_handlers
+from app.routers import bookings, health, sitters
+from app.store import BookingStore, InMemoryBookingStore
 
 
 @asynccontextmanager
@@ -21,7 +19,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-def create_app() -> FastAPI:
+def create_app(store: BookingStore | None = None) -> FastAPI:
     """Build and configure the FastAPI application."""
     settings = get_settings()
 
@@ -32,6 +30,9 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    application.state.store = store if store is not None else InMemoryBookingStore.with_seed_data()
+    register_exception_handlers(application)
+
     if settings.cors_origins:
         application.add_middleware(
             CORSMiddleware,
@@ -41,10 +42,9 @@ def create_app() -> FastAPI:
             allow_headers=["*"],
         )
 
-    if STATIC_DIR.is_dir():
-        application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
     application.include_router(health.router)
+    application.include_router(sitters.router)
+    application.include_router(bookings.router)
 
     @application.get("/", tags=["meta"])
     async def root() -> dict[str, str]:
