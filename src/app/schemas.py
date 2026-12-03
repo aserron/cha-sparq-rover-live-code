@@ -101,6 +101,22 @@ class SitterResponse(BaseModel):
     requires_vaccinated: bool = True
 
 
+class SitterUpdate(BaseModel):
+    """Partial update payload for PATCH /sitters/{sitter_id}.
+
+    Starter schema lacks extra='forbid', Decimal quantization, size deduplication,
+    and proper handling of explicit null vs omitted fields.
+    """
+
+    name: str | None = None
+    nightly_rate: Decimal | None = None
+    extra_pet_rate: Decimal | None = None
+    max_concurrent_pets: int | None = None
+    allowed_pet_sizes: list[PetSize] | None = None
+    max_pet_weight_kg: Decimal | None = None
+    requires_vaccinated: bool | None = None
+
+
 class PriceBreakdown(BaseModel):
     """Itemized Decimal monetary breakdown for a booking."""
 

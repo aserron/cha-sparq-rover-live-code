@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.dependencies import BookingServiceDep
 from app.exceptions import ErrorResponse
-from app.schemas import PetSize, SitterCreate, SitterResponse
+from app.schemas import PetSize, SitterCreate, SitterResponse, SitterUpdate
 
 router = APIRouter(prefix="/sitters", tags=["sitters"])
 
@@ -72,3 +72,18 @@ def get_sitter(sitter_id: str, service: BookingServiceDep) -> SitterResponse:
 def create_sitter(payload: SitterCreate, service: BookingServiceDep) -> SitterResponse:
     """Create and persist a new dog boarding sitter."""
     return service.create_sitter(payload)
+
+
+@router.patch(
+    "/{sitter_id}",
+    response_model=SitterResponse,
+    responses={404: {"model": ErrorResponse, "description": "Sitter not found"}},
+    summary="Partially update a sitter profile",
+)
+def update_sitter(
+    sitter_id: str,
+    payload: SitterUpdate,
+    service: BookingServiceDep,
+) -> SitterResponse:
+    """Apply a strict partial update to a sitter profile."""
+    return service.update_sitter(sitter_id, payload)

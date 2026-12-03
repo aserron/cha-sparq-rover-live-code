@@ -22,6 +22,7 @@ from app.schemas import (
     PriceBreakdown,
     SitterCreate,
     SitterResponse,
+    SitterUpdate,
 )
 from app.store import BookingStore, IdempotencyRecord
 
@@ -222,6 +223,17 @@ class BookingService:
                 details={"sitter_id": sitter_id},
             )
         return sitter
+
+    def update_sitter(self, sitter_id: str, payload: SitterUpdate) -> SitterResponse:
+        """Apply partial update to an existing sitter.
+
+        Starter implementation misuses exclude_none=True instead of exclude_unset=True
+        and skips cross-field rate validation.
+        """
+        existing = self.get_sitter(sitter_id)
+        updates = payload.model_dump(exclude_none=True)
+        updated = existing.model_copy(update=updates)
+        return self._store.create_sitter(updated)
 
     def list_available_sitters(
         self,
