@@ -15,6 +15,7 @@ from app.exceptions import (
 )
 from app.schemas import (
     BookingCreate,
+    BookingReschedule,
     BookingResponse,
     BookingStatus,
     PetInput,
@@ -338,3 +339,7 @@ class BookingService:
                 )
 
             return booking, True
+
+    def reschedule_booking(self, booking_id: str, payload: BookingReschedule) -> BookingResponse:
+        """Atomically reschedule dates and/or pets on an existing confirmed booking."""
+        raise NotImplementedError("Implement atomic reschedule_booking for this drill.")

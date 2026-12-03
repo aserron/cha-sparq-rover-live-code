@@ -72,6 +72,13 @@ class SitterConstraintError(DomainError):
     code = "sitter_constraint_violation"
 
 
+class InvalidStateTransitionError(DomainError):
+    """Raised when a booking cannot transition or be modified in its current status."""
+
+    status_code = status.HTTP_409_CONFLICT
+    code = "invalid_state_transition"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Attach domain exception handlers to a FastAPI application."""
 

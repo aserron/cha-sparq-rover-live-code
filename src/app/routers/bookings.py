@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Request, Response, status
 
 from app.dependencies import BookingServiceDep, IdempotencyKeyHeader
 from app.exceptions import ErrorResponse
-from app.schemas import BookingCreate, BookingResponse
+from app.schemas import BookingCreate, BookingReschedule, BookingResponse
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -77,3 +77,28 @@ def list_bookings(
 def get_booking(booking_id: str, service: BookingServiceDep) -> BookingResponse:
     """Fetch a single booking by ID."""
     return service.get_booking(booking_id)
+
+
+@router.patch(
+    "/{booking_id}",
+    response_model=BookingResponse,
+    responses={
+        404: {"model": ErrorResponse, "description": "Booking not found"},
+        409: {
+            "model": ErrorResponse,
+            "description": "Capacity conflict or invalid booking state transition",
+        },
+        422: {
+            "model": ErrorResponse,
+            "description": "Invalid date range or sitter pet constraint violation",
+        },
+    },
+    summary="Reschedule booking dates or pets",
+)
+def reschedule_booking(
+    booking_id: str,
+    payload: BookingReschedule,
+    service: BookingServiceDep,
+) -> BookingResponse:
+    """Atomically reschedule an existing booking with rollback on failure."""
+    return service.reschedule_booking(booking_id, payload)

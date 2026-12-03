@@ -148,3 +148,13 @@ class BookingResponse(BaseModel):
     status: BookingStatus
     pricing: PriceBreakdown
     created_at: datetime
+
+
+class BookingReschedule(BaseModel):
+    """Partial payload to reschedule dates and/or pets on an existing booking."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    start_date: date | None = None
+    end_date: date | None = None
+    pets: list[PetInput] | None = Field(default=None, min_length=1, max_length=10)
