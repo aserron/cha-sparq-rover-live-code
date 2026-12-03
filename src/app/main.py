@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import __version__
 from app.config import get_settings
 from app.exceptions import register_exception_handlers
-from app.routers import health, sitters
+from app.routers import bookings, health, sitters
 from app.store import BookingStore, InMemoryBookingStore
 
 
@@ -44,6 +44,7 @@ def create_app(store: BookingStore | None = None) -> FastAPI:
 
     application.include_router(health.router)
     application.include_router(sitters.router)
+    application.include_router(bookings.router)
 
     @application.get("/", tags=["meta"])
     async def root() -> dict[str, str]:
