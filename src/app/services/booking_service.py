@@ -5,6 +5,7 @@ import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal
 from uuid import uuid4
 
 from app.exceptions import (
@@ -22,6 +23,7 @@ from app.schemas import (
     PriceBreakdown,
     SitterCreate,
     SitterResponse,
+    SitterSearchResponse,
 )
 from app.store import BookingStore, IdempotencyRecord
 
@@ -254,6 +256,22 @@ class BookingService:
                     continue
             results.append(sitter)
         return results
+
+    def search_sitters(
+        self,
+        *,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        pet_count: int = 1,
+        pet_size: PetSize | None = None,
+        max_nightly_rate: Decimal | None = None,
+        vaccinated: bool | None = None,
+        sort_by: Literal["nightly_rate", "max_concurrent_pets", "name"] = "nightly_rate",
+        limit: int = 10,
+        offset: int = 0,
+    ) -> SitterSearchResponse:
+        """Search, filter, sort, and paginate sitters for GET /sitters/search."""
+        raise NotImplementedError("Implement search_sitters for this drill.")
 
     def list_bookings(self, *, sitter_id: str | None = None) -> list[BookingResponse]:
         return self._store.list_bookings(sitter_id=sitter_id)

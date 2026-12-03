@@ -101,6 +101,15 @@ class SitterResponse(BaseModel):
     requires_vaccinated: bool = True
 
 
+class SitterSearchResponse(BaseModel):
+    """Paginated response envelope for GET /sitters/search."""
+
+    items: list[SitterResponse]
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1)
+    offset: int = Field(ge=0)
+
+
 class PriceBreakdown(BaseModel):
     """Itemized Decimal monetary breakdown for a booking."""
 
