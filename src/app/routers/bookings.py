@@ -77,3 +77,17 @@ def list_bookings(
 def get_booking(booking_id: str, service: BookingServiceDep) -> BookingResponse:
     """Fetch a single booking by ID."""
     return service.get_booking(booking_id)
+
+
+@router.post(
+    "/{booking_id}/cancel",
+    response_model=BookingResponse,
+    responses={
+        404: {"model": ErrorResponse, "description": "Booking not found"},
+        409: {"model": ErrorResponse, "description": "Invalid booking state transition"},
+    },
+    summary="Cancel a confirmed booking",
+)
+def cancel_booking(booking_id: str, service: BookingServiceDep) -> BookingResponse:
+    """Cancel a confirmed booking and release its sitter capacity."""
+    return service.cancel_booking(booking_id)

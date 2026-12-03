@@ -31,6 +31,7 @@ class BookingStatus(StrEnum):
 
     CONFIRMED = "confirmed"
     CANCELLED = "cancelled"
+    COMPLETED = "completed"
 
 
 class PetInput(BaseModel):

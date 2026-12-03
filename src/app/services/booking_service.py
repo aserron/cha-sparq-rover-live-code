@@ -142,8 +142,7 @@ def find_capacity_conflict(
     overlapping = [
         booking
         for booking in existing_bookings
-        if booking.status == BookingStatus.CONFIRMED
-        and ranges_overlap(booking.start_date, booking.end_date, start_date, end_date)
+        if ranges_overlap(booking.start_date, booking.end_date, start_date, end_date)
     ]
 
     for night in iter_nights(start_date, end_date):
@@ -338,3 +337,13 @@ class BookingService:
                 )
 
             return booking, True
+
+    def cancel_booking(self, booking_id: str) -> BookingResponse:
+        """Cancel an existing booking.
+
+        Starter implementation skips sitter_lock and allows invalid transitions
+        from CANCELLED or COMPLETED states.
+        """
+        booking = self.get_booking(booking_id)
+        cancelled = booking.model_copy(update={"status": BookingStatus.CANCELLED})
+        return self._store.save_booking(cancelled)
