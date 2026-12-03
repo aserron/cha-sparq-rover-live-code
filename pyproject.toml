@@ -23,6 +23,9 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = [
+    "grader: Objective verification tests for 30-minute live-coding drills",
+]
 
 [tool.ruff]
 line-length = 100

@@ -17,6 +17,7 @@ from app.schemas import (
     BookingCreate,
     BookingResponse,
     BookingStatus,
+    DetailedPriceQuote,
     PetInput,
     PetSize,
     PriceBreakdown,
@@ -82,6 +83,20 @@ def calculate_pricing(
         platform_fee=platform_fee,
         total=total,
     )
+
+
+def calculate_detailed_quote(
+    sitter: SitterResponse,
+    start_date: date,
+    end_date: date,
+    pet_count: int,
+    fee_rate: Decimal,
+    *,
+    holiday_dates: frozenset[date] = frozenset(),
+    holiday_surcharge_rate: Decimal = Decimal("0.25"),
+) -> DetailedPriceQuote:
+    """Compute exact Decimal pricing with holiday night surcharges using ROUND_HALF_UP."""
+    raise NotImplementedError("Implement calculate_detailed_quote for this drill.")
 
 
 def validate_sitter_constraints(sitter: SitterResponse, pets: list[PetInput]) -> None:

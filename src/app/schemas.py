@@ -114,6 +114,21 @@ class PriceBreakdown(BaseModel):
     currency: Literal["USD"] = "USD"
 
 
+class DetailedPriceQuote(BaseModel):
+    """Itemized Decimal monetary quote including holiday night surcharges."""
+
+    nights: int = Field(ge=1)
+    holiday_nights: int = Field(ge=0)
+    pet_count: int = Field(ge=1)
+    base_subtotal: Decimal
+    extra_pets_subtotal: Decimal
+    holiday_surcharge: Decimal
+    subtotal: Decimal
+    platform_fee: Decimal
+    total: Decimal
+    currency: Literal["USD"] = "USD"
+
+
 class BookingCreate(BaseModel):
     """Payload to request a dog boarding booking over half-open range [start_date, end_date)."""
 
